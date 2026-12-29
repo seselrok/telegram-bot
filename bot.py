@@ -8,6 +8,7 @@ import json
 import tempfile
 import asyncio
 from pathlib import Path
+from aiohttp import web
 
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -100,7 +101,22 @@ async def post_to_reddit(subreddit, url):
         await browser.close()
         return final_url
 
+async def health_check(request):
+    return web.Response(text="OK")
+
 async def main():
+    # Health check server for Render
+    app_web = web.Application()
+    app_web.router.add_get("/", health_check)
+    app_web.router.add_get("/health", health_check)
+    runner = web.AppRunner(app_web)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 10000))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    print(f"Health check server running on port {port}")
+    
+    # Telegram bot
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.VIDEO | filters.Document.VIDEO, handle_video))
